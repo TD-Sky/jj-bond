@@ -1,18 +1,20 @@
 use std::{cell::Cell, rc::Rc};
 
 use ratatui::{
+    crossterm::event::{MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     widgets::Padding,
 };
 use ratzgo::{
     component::{BorderType, ScrollbarParams, block, scrollbar},
     core::*,
+    scroll::ScrollAction,
 };
 
 use crate::{
     ui::{
         TagsMsg,
-        widgets::{LogHistory, LogHistoryState},
+        components::{LogHistory, LogHistoryState},
     },
     utils::tui::LogText,
 };
@@ -28,22 +30,47 @@ pub fn view<'a>(VState { state, area, view }: VState<'a>) -> impl Component<Tags
     let offset = state.offset();
     let height = view.text().height();
 
-    block(LogHistory::new(view, state).bind_area(area))
-        .bordered()
-        .border_type(BorderType::Rounded)
-        .decorate(|v| v.padding(Padding::horizontal(1)))
-        .right_component_opt(
-            scrollbar(ScrollbarParams {
-                content_length: height,
-                viewport: area.into(),
-                position: offset.into(),
-            }),
-            {
-                let viewport = area.clone();
-                move |area| {
-                    (height > viewport.get().height as usize)
-                        .then(|| area.centered_vertically(Constraint::Percentage(90)))
+    block(
+        LogHistory::new(view, state)
+            .bind_area(area)
+            .on_mouse(|mouse, _, mut attrs| {
+                let pos = mouse.position();
+                match mouse.kind {
+                    MouseEventKind::Down(MouseButton::Left) => {
+                        let (index, _) = attrs.find(|(_, v)| v.area.contains(pos))?;
+
+                        Some(TagsMsg::SelectHistory(index))
+                    }
+                    MouseEventKind::ScrollUp => {
+                        Some(TagsMsg::ScrollHistory(ScrollAction::Fixed(-3)))
+                    }
+                    MouseEventKind::ScrollDown => {
+                        Some(TagsMsg::ScrollHistory(ScrollAction::Fixed(3)))
+                    }
+                    _ => None,
                 }
-            },
-        )
+            }),
+    )
+    .bordered()
+    .border_type(BorderType::Rounded)
+    .decorate(|v| v.padding(Padding::horizontal(1)))
+    .right_component_opt(
+        scrollbar(ScrollbarParams {
+            content_length: height,
+            viewport: area.into(),
+            position: offset.into(),
+        })
+        .on_mouse(|mouse| match mouse.kind {
+            MouseEventKind::ScrollUp => Some(TagsMsg::ScrollHistory(ScrollAction::Fixed(-3))),
+            MouseEventKind::ScrollDown => Some(TagsMsg::ScrollHistory(ScrollAction::Fixed(3))),
+            _ => None,
+        }),
+        {
+            let viewport = area.clone();
+            move |area| {
+                (height > viewport.get().height as usize)
+                    .then(|| area.centered_vertically(Constraint::Percentage(90)))
+            }
+        },
+    )
 }

@@ -44,7 +44,7 @@ pub mod ui {
             pub use tags::*;
         }
     }
-    mod widgets {
+    mod components {
         mod keymap;
         mod log_history;
         mod modal;

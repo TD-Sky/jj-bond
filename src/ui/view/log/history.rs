@@ -1,7 +1,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
+    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     macros::constraint,
     style::{Modifier, Style},
@@ -18,8 +18,8 @@ use ratzgo::{
 use crate::{
     ui::{
         LogMsg, Message,
+        components::{LogHistory, LogHistoryState, Modal, TextAreaState, modal_area, rebase},
         view::log::{LogFocus, LogLayout, bookmark_list, tag_list},
-        widgets::{LogHistory, LogHistoryState, Modal, TextAreaState, modal_area, rebase},
     },
     utils::{
         jj::{Abandon, Duplicate, LogMode, Rebase, Split, SplitMode, Squash},
@@ -98,7 +98,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::AbandonConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::AbandonConfirm(true).into(),
+                    || LogMsg::AbandonConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some(squash) = modal_squash {
@@ -112,7 +116,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::SquashConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::SquashConfirm(true).into(),
+                    || LogMsg::SquashConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some(text) = modal_rebase_list {
@@ -138,7 +146,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::RebaseConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::RebaseConfirm(true).into(),
+                    || LogMsg::RebaseConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some(dup) = modal_duplicate {
@@ -152,7 +164,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::DuplicateConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::DuplicateConfirm(true).into(),
+                    || LogMsg::DuplicateConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some(Split { id, mode }) = modal_split {
@@ -171,7 +187,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::SplitConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::SplitConfirm(true).into(),
+                    || LogMsg::SplitConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some(text) = modal_bookmark_list {
@@ -203,7 +223,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::UndoConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::UndoConfirm(true).into(),
+                    || LogMsg::UndoConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if modal_redo {
@@ -217,7 +241,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     LogMsg::RedoConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help.into())
+                .on_click(
+                    || LogMsg::RedoConfirm(true).into(),
+                    || LogMsg::RedoConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some((bookmarks, state)) = modal_unsync {
@@ -370,6 +398,19 @@ pub fn view<'a>(
                 _ => return None,
             };
             Some(msg)
+        })
+        .on_mouse(|mouse, _, mut attrs| {
+            let pos = mouse.position();
+            match mouse.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    let (index, _) = attrs.find(|(_, v)| v.area.contains(pos))?;
+
+                    Some(LogMsg::SelectHistory(index))
+                }
+                MouseEventKind::ScrollUp => Some(LogMsg::ScrollHistory(ScrollAction::Fixed(-3))),
+                MouseEventKind::ScrollDown => Some(LogMsg::ScrollHistory(ScrollAction::Fixed(3))),
+                _ => None,
+            }
         });
 
     block(inner)
@@ -381,6 +422,11 @@ pub fn view<'a>(
                 content_length: height,
                 viewport: area.into(),
                 position: offset.into(),
+            })
+            .on_mouse(|mouse| match mouse.kind {
+                MouseEventKind::ScrollUp => Some(LogMsg::ScrollHistory(ScrollAction::Fixed(-3))),
+                MouseEventKind::ScrollDown => Some(LogMsg::ScrollHistory(ScrollAction::Fixed(3))),
+                _ => None,
             }),
             {
                 let viewport = area.clone();

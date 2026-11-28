@@ -5,14 +5,14 @@ use ratatui::{crossterm::event::KeyCode, macros::constraints};
 use ratzgo::{
     component::{column, stack},
     core::*,
-    event::DefaultContext,
+    event::RuntimeContext,
     scroll::ScrollPosition,
 };
 
 use crate::{
     config::Config,
     ui::{
-        LogMsg, Message, NavMsg, NotifyMsg, State,
+        BookmarksMsg, HelpMsg, LogMsg, Message, NavMsg, NotifyMsg, OpMsg, State, TagsMsg,
         view::{
             bookmarks, help, hint, log,
             nav::{self, Tab},
@@ -22,7 +22,7 @@ use crate::{
     utils::jj::NotifyGitChange,
 };
 
-pub async fn init(state: &mut State, ctx: &mut DefaultContext<Message, State>) {
+pub async fn init(state: &mut State, ctx: &mut RuntimeContext<Message, State>) {
     let log_stream = ratzgo::log::init();
 
     match Config::load_or_default() {
@@ -56,7 +56,12 @@ pub async fn init(state: &mut State, ctx: &mut DefaultContext<Message, State>) {
         .tags_history_debounce
         .set(ctx.make_debounce(debounce_duration))
         .expect("tags history debounce must only be initialized once");
-    state.main.log_file_tree_state.position = ScrollPosition::Ref(Default::default());
+
+    state.main.log_file_tree_state.position = ScrollPosition::shared();
+    state.main.log_modal_tag_list_state.0.area = Area::shared();
+    state.main.log_modal_tag_list_state.0.position = ScrollPosition::shared();
+    state.main.log_modal_bookmark_list_state.0.area = Area::shared();
+    state.main.log_modal_bookmark_list_state.0.position = ScrollPosition::shared();
 
     match NotifyGitChange::new(state.main.jj_handle.clone()) {
         Ok(notify) => {
@@ -139,7 +144,7 @@ pub fn view(state: &mut State) -> Box<dyn Component<Message> + '_> {
     .boxed()
 }
 
-pub async fn update(state: &mut State, msg: Message, ctx: &mut DefaultContext<Message, State>) {
+pub async fn update(state: &mut State, msg: Message, ctx: &mut RuntimeContext<Message, State>) {
     match msg {
         Message::Nav(msg) => {
             nav::update(&mut state.main, msg, ctx);
@@ -157,6 +162,14 @@ pub async fn update(state: &mut State, msg: Message, ctx: &mut DefaultContext<Me
             operations::update(&mut state.main, msg, ctx);
         }
         Message::Notify(msg) => notification::update(&mut state.notify, msg),
+        Message::Help(HelpMsg::Open) => {
+            ctx.queue().push(match state.main.nav_tab {
+                Tab::Log => Message::Log(LogMsg::Help),
+                Tab::Bookmarks => Message::Bookmarks(BookmarksMsg::Help),
+                Tab::Tags => Message::Tags(TagsMsg::Help),
+                Tab::Operations => Message::Op(OpMsg::Help),
+            });
+        }
         Message::Help(msg) => help::update(&mut state.help, msg),
         Message::Refresh => match state.main.nav_tab {
             Tab::Log => log::refresh(&mut state.main, ctx),

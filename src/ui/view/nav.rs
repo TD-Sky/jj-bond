@@ -1,7 +1,8 @@
+use ratatui::crossterm::event::{MouseButton, MouseEventKind};
 use ratzgo::{
-    component::{BorderType, block, tabs},
+    component::{BorderType, TabElementKind, block, tabs},
     core::Component,
-    event::DefaultContext,
+    event::RuntimeContext,
 };
 
 use crate::ui::{MainState, Message, NavMsg, State};
@@ -16,12 +17,23 @@ pub enum Tab {
 }
 
 pub fn view(state: Tab) -> impl Component<NavMsg> + 'static {
-    let inner =
-        tabs!["Log [1]", "Bookmarks [2]", "Tags [3]", "Operations [4]"].select(state as usize);
+    let inner = tabs!["Log [1]", "Bookmarks [2]", "Tags [3]", "Operations [4]"]
+        .on_mouse(|event, mut elmts| match event.kind {
+            MouseEventKind::Down(MouseButton::Left) => elmts.find_map(|v| match v.kind {
+                TabElementKind::Title { index }
+                    if v.area.contains((event.column, event.row).into()) =>
+                {
+                    Some(NavMsg::TabSelect(index2tab(index)))
+                }
+                _ => None,
+            }),
+            _ => None,
+        })
+        .select(state as usize);
     block(inner).bordered().border_type(BorderType::Rounded)
 }
 
-pub fn update(state: &mut MainState, msg: NavMsg, ctx: &mut DefaultContext<Message, State>) {
+pub fn update(state: &mut MainState, msg: NavMsg, ctx: &mut RuntimeContext<Message, State>) {
     match msg {
         NavMsg::TabSelect(tab) => state.nav_tab = tab,
         NavMsg::TabPrev => tab_prev(&mut state.nav_tab),

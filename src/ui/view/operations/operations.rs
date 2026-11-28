@@ -1,12 +1,12 @@
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
+    crossterm::event::{KeyCode, KeyModifiers, MouseEventKind},
     layout::Constraint,
     widgets::Padding,
 };
 use ratzgo::{
     component::{BorderType, ScrollbarParams, block, paragraph, scrollbar},
     core::*,
-    event::DefaultContext,
+    event::RuntimeContext,
     scroll::ScrollAction,
 };
 
@@ -39,6 +39,14 @@ pub fn view<'a>(state: &'a mut MainState) -> impl Component<OpMsg> + 'a {
                 _ => return None,
             };
             Some(msg)
+        })
+        .on_mouse(|mouse, _| {
+            let msg = match mouse.kind {
+                MouseEventKind::ScrollUp => OpMsg::Scroll(ScrollAction::Fixed(-10)),
+                MouseEventKind::ScrollDown => OpMsg::Scroll(ScrollAction::Fixed(10)),
+                _ => return None,
+            };
+            Some(msg)
         });
 
     block(inner)
@@ -50,6 +58,11 @@ pub fn view<'a>(state: &'a mut MainState) -> impl Component<OpMsg> + 'a {
                 content_length: height,
                 viewport: state.op_area.clone().into(),
                 position: position.into(),
+            })
+            .on_mouse(|mouse| match mouse.kind {
+                MouseEventKind::ScrollUp => Some(OpMsg::Scroll(ScrollAction::Fixed(-10))),
+                MouseEventKind::ScrollDown => Some(OpMsg::Scroll(ScrollAction::Fixed(10))),
+                _ => None,
             }),
             {
                 let viewport = state.op_area.clone();
@@ -61,7 +74,7 @@ pub fn view<'a>(state: &'a mut MainState) -> impl Component<OpMsg> + 'a {
         )
 }
 
-pub fn update(state: &mut MainState, msg: OpMsg, ctx: &mut DefaultContext<Message, State>) {
+pub fn update(state: &mut MainState, msg: OpMsg, ctx: &mut RuntimeContext<Message, State>) {
     match msg {
         OpMsg::Update(text) => {
             state.op_view = text.into();
@@ -77,7 +90,7 @@ pub fn update(state: &mut MainState, msg: OpMsg, ctx: &mut DefaultContext<Messag
     }
 }
 
-pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) {
+pub fn refresh(state: &mut MainState, ctx: &mut RuntimeContext<Message, State>) {
     let jj_handle = state.jj_handle.clone();
     ctx.queue()
         .spawn_try(async move { jj_handle.operations().await.map(OpMsg::Update) });
