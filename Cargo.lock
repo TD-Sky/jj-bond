@@ -2106,7 +2106,7 @@ dependencies = [
 
 [[package]]
 name = "jj-bond"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ahash",
  "ansi-to-tui",

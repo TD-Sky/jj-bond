@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.10] - 2026-11-28
+
+### Features
+
+- *(no category)* Mouse support (#15)
+
+
+### Miscellaneous Tasks
+
+- *(no category)* Add typos-cli config
+
+
+### Refactor
+
+- *(no category)* `widgets` -> `components`
+
+
 ## [0.1.9] - 2026-10-24
 
 ### Features
