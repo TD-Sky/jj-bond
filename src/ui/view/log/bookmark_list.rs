@@ -11,7 +11,7 @@ use ratzgo::{
 
 use crate::ui::{
     LogMsg, Message,
-    widgets::{TextArea, TextAreaState},
+    components::{TextArea, TextAreaState},
 };
 
 #[derive(Debug)]

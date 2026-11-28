@@ -18,7 +18,7 @@ use smol_str::SmolStr;
 use crate::{
     ui::{
         Message, TagPush, TagsMsg,
-        widgets::{Modal, Tree, TreeState, modal_area},
+        components::{Modal, Tree, TreeState, modal_area},
     },
     utils::tui::TreeText,
 };

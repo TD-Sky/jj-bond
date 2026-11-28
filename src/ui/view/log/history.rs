@@ -18,8 +18,8 @@ use ratzgo::{
 use crate::{
     ui::{
         LogMsg, Message,
+        components::{LogHistory, LogHistoryState, Modal, TextAreaState, modal_area, rebase},
         view::log::{LogFocus, LogLayout, bookmark_list, tag_list},
-        widgets::{LogHistory, LogHistoryState, Modal, TextAreaState, modal_area, rebase},
     },
     utils::{
         jj::{Abandon, Duplicate, LogMode, Rebase, Split, SplitMode, Squash},

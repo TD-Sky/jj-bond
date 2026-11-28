@@ -20,8 +20,8 @@ use ratzgo::{
 use crate::{
     ui::{
         FilesView, LogMsg,
+        components::{Tree, TreeState},
         view::log::{LogFocus, LogLayout},
-        widgets::{Tree, TreeState},
     },
     utils::tui::CompactPathTree,
 };

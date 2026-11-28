@@ -8,7 +8,7 @@ use ratzgo::{
 
 use crate::ui::{
     HelpMsg, Message,
-    widgets::{keymap, keymap_at},
+    components::{keymap, keymap_at},
 };
 
 #[derive(Debug, Default)]

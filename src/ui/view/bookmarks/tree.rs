@@ -19,7 +19,7 @@ use smol_str::SmolStr;
 use crate::{
     ui::{
         BookmarksMsg, Message,
-        widgets::{Modal, Tree, TreeState, modal_area},
+        components::{Modal, Tree, TreeState, modal_area},
     },
     utils::tui::TreeText,
 };

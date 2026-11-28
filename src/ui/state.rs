@@ -17,13 +17,13 @@ use crate::{
     config::Config,
     ui::{
         Message,
+        components::{LogHistoryState, TextAreaState, TreeState},
         view::{
             help,
             log::{LogFocus, LogLayout},
             nav::Tab,
             notification,
         },
-        widgets::{LogHistoryState, TextAreaState, TreeState},
     },
     utils::{
         jj::{Abandon, Duplicate, JJHandle, LogMode, Rebase, Split, Squash},

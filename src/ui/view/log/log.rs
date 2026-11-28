@@ -15,8 +15,8 @@ use smol_str::SmolStr;
 use crate::{
     ui::{
         FilesView, HelpMsg, LogMsg, LogRelocate, MainState, Message, State,
+        components::{TextAreaState, Yanking},
         view::log::{LogLayout, diff, files, history, show},
-        widgets::{TextAreaState, Yanking},
     },
     utils::{
         jj::{Abandon, Duplicate, JJHandle, LogMode, Rebase, Squash},

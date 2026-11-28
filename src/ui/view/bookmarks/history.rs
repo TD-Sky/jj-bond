@@ -14,7 +14,7 @@ use ratzgo::{
 use crate::{
     ui::{
         BookmarksMsg,
-        widgets::{LogHistory, LogHistoryState},
+        components::{LogHistory, LogHistoryState},
     },
     utils::tui::LogText,
 };
