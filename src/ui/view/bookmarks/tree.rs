@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use bytestring::ByteString;
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
+    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Modifier, Style},
     text::Text,
@@ -57,7 +57,11 @@ pub fn view<'a>(
                 |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                 BookmarksMsg::DeleteConfirm(false).into(),
             )
-            .on_key(|k| k.code == KeyCode::Char('?'), BookmarksMsg::Help.into()),
+            .on_key(|k| k.code == KeyCode::Char('?'), BookmarksMsg::Help.into())
+            .on_click(
+                || BookmarksMsg::DeleteConfirm(true).into(),
+                || BookmarksMsg::DeleteConfirm(false).into(),
+            ),
             modal_area,
         );
     } else if let Some((remotes, state)) = modal_remotes {
@@ -145,6 +149,12 @@ pub fn view<'a>(
                 _ => return None,
             };
             Some(msg)
+        })
+        .on_mouse(|mouse, at| match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => at.map(BookmarksMsg::SelectTree),
+            MouseEventKind::ScrollUp => Some(BookmarksMsg::ScrollTree(ScrollAction::Fixed(-3))),
+            MouseEventKind::ScrollDown => Some(BookmarksMsg::ScrollTree(ScrollAction::Fixed(3))),
+            _ => None,
         });
 
     block(inner)
@@ -156,6 +166,13 @@ pub fn view<'a>(
                 content_length: height,
                 viewport: area.into(),
                 position,
+            })
+            .on_mouse(|mouse| match mouse.kind {
+                MouseEventKind::ScrollUp => Some(BookmarksMsg::ScrollTree(ScrollAction::Fixed(-3))),
+                MouseEventKind::ScrollDown => {
+                    Some(BookmarksMsg::ScrollTree(ScrollAction::Fixed(3)))
+                }
+                _ => None,
             }),
             {
                 let viewport = area.clone();

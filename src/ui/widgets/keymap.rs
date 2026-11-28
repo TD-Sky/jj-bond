@@ -1,14 +1,14 @@
 use std::{cell::Cell, collections::HashMap, rc::Rc, sync::LazyLock};
 
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
+    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style},
     widgets::Cell as TableCell,
 };
 use ratzgo::{
     component::{BorderType, Row, ScrollbarParams, TableState, block, scrollbar, table},
-    core::{BindArea, Component, OnKeyBuilder},
+    core::{BindArea, Component, OnKeyBuilder, RatPosition},
     scroll::ScrollAction,
 };
 use serde::Deserialize;
@@ -35,7 +35,8 @@ pub fn keymap<'a>(
     /// Header row plus its `bottom_margin(1)`
     const HEADER_HEIGHT: usize = 2;
 
-    let height = keymap_at(page).len() + HEADER_HEIGHT;
+    let rows = keymap_at(page).len();
+    let height = rows + HEADER_HEIGHT;
     let position = state.pos_vertical.clone();
 
     let inner = table(state)
@@ -88,6 +89,21 @@ pub fn keymap<'a>(
                 _ => return None,
             };
             Some(msg)
+        })
+        .on_mouse(move |mouse, state| match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                let position = mouse.position();
+                // NOTE: the header and its margin come before the rows,
+                //       and every row is one line
+                let row = usize::from(position.y - state.area.get().y)
+                    .checked_sub(HEADER_HEIGHT)?
+                    + state.pos_vertical.get();
+
+                (row < rows).then_some(HelpMsg::Select(row))
+            }
+            MouseEventKind::ScrollUp => Some(HelpMsg::Scroll(ScrollAction::Fixed(-3))),
+            MouseEventKind::ScrollDown => Some(HelpMsg::Scroll(ScrollAction::Fixed(3))),
+            _ => None,
         });
 
     block(inner.bind_area(area))
@@ -98,6 +114,11 @@ pub fn keymap<'a>(
                 content_length: height,
                 viewport: area.into(),
                 position,
+            })
+            .on_mouse(|mouse| match mouse.kind {
+                MouseEventKind::ScrollUp => Some(HelpMsg::Scroll(ScrollAction::Fixed(-10))),
+                MouseEventKind::ScrollDown => Some(HelpMsg::Scroll(ScrollAction::Fixed(10))),
+                _ => None,
             }),
             {
                 let viewport = area.clone();

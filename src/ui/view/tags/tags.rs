@@ -1,6 +1,6 @@
 use bytestring::ByteString;
 use ratatui::macros::constraints;
-use ratzgo::{component::row, core::*, event::DefaultContext};
+use ratzgo::{component::row, core::*, event::RuntimeContext};
 
 use crate::{
     ui::{
@@ -44,7 +44,7 @@ pub fn view<'a>(state: &'a mut MainState) -> impl Component<TagsMsg> + 'a {
     }
 }
 
-pub async fn update(state: &mut MainState, msg: TagsMsg, ctx: &mut DefaultContext<Message, State>) {
+pub async fn update(state: &mut MainState, msg: TagsMsg, ctx: &mut RuntimeContext<Message, State>) {
     match msg {
         TagsMsg::UpdateTree(v) => {
             state.tags = v;
@@ -85,15 +85,23 @@ pub async fn update(state: &mut MainState, msg: TagsMsg, ctx: &mut DefaultContex
         }
         TagsMsg::ScrollTree(v) => {
             state.tags_state.scroll_lines(v);
-            if let Some((tag, remote)) = selected_tag(state) {
-                state.tags_history_state.reset();
-                debounce_history(state, tag, remote);
+            refresh_history(state);
+        }
+        TagsMsg::SelectTree(position) => {
+            if state.tags_state.click_at(position) {
+                refresh_history(state);
             }
         }
         TagsMsg::ScrollHistory(v) => {
             state
                 .tags_history_state
                 .scroll_vertical(&state.tags_history_view, v);
+        }
+        TagsMsg::SelectHistory(index) => {
+            state.tags_history_state.hover(index);
+            state
+                .tags_history_state
+                .scroll_vertical_fit(&state.tags_history_view);
         }
         TagsMsg::TagOpen => {
             let path = state.tags_state.selected().to_vec();
@@ -274,7 +282,7 @@ pub async fn update(state: &mut MainState, msg: TagsMsg, ctx: &mut DefaultContex
     }
 }
 
-pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) {
+pub fn refresh(state: &mut MainState, ctx: &mut RuntimeContext<Message, State>) {
     let jj_handle = state.jj_handle.clone();
     ctx.queue().spawn_try(async move {
         jj_handle
@@ -282,6 +290,13 @@ pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) 
             .await
             .map(|s| TagsMsg::UpdateTree(TreeText::new(s)))
     });
+}
+
+fn refresh_history(state: &mut MainState) {
+    if let Some((tag, remote)) = selected_tag(state) {
+        state.tags_history_state.reset();
+        debounce_history(state, tag, remote);
+    }
 }
 
 fn debounce_history(state: &mut MainState, tag: ByteString, remote: Option<ByteString>) {

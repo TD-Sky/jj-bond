@@ -47,6 +47,11 @@ pub fn update(state: &mut State, msg: HelpMsg) {
                 state.state.scroll_lines(action, keymap_at(page).len());
             }
         }
+        HelpMsg::Select(index) => {
+            state.state.select(Some(index));
+        }
+        // the root turns `Open` into the current tab's `Help` message
+        HelpMsg::Open => {}
         HelpMsg::Close => {
             state.page.take();
         }

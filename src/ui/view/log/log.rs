@@ -8,7 +8,7 @@ use ratatui_textarea::CursorMove;
 use ratzgo::{
     component::row,
     core::{Component, ComponentExt},
-    event::{DefaultContext, YieldFg},
+    event::{RuntimeContext, YieldFg},
 };
 use smol_str::SmolStr;
 
@@ -164,7 +164,7 @@ pub fn view<'a>(state: &'a mut MainState) -> Box<dyn Component<LogMsg> + 'a> {
     }
 }
 
-pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext<Message, State>) {
+pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut RuntimeContext<Message, State>) {
     match msg {
         LogMsg::UpdateHistory(log) => {
             state.log_history = log;
@@ -246,21 +246,32 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
             }
         }
         LogMsg::ScrollHistory(action) => {
-            let Some(change) = state
+            let Some(id) = state
                 .log_history_state
                 .scroll_vertical(&state.log_history, action)
+                .map(|change| change.id.clone())
             else {
                 return;
             };
 
-            state.log_reloc = LogRelocate::Concrete {
-                id: change.id.clone(),
-                file: None,
+            relocate_history(state, id);
+        }
+        LogMsg::SelectHistory(index) => {
+            let Some(id) = state
+                .log_history
+                .beacons()
+                .get(index)
+                .map(|change| change.id.clone())
+            else {
+                return;
             };
-            state.log_show_state.reset();
-            state.log_diff_state.reset();
 
-            debounce_show(state, change.id.clone());
+            state.log_history_state.hover(index);
+            state
+                .log_history_state
+                .scroll_vertical_fit(&state.log_history);
+
+            relocate_history(state, id);
         }
         LogMsg::UpdateShow { text, version } => {
             if state.log_show_debounce().version() != version
@@ -297,32 +308,18 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
             }
         }
         LogMsg::ScrollFileTree(action) => {
-            let LogRelocate::Concrete {
-                id,
-                file: file_reloc,
-            } = &mut state.log_reloc
-            else {
+            let LogRelocate::Concrete { .. } = state.log_reloc else {
                 return;
             };
 
             state.log_file_tree_state.scroll_lines(action);
 
-            let Some(path) = state.log_file_tree_state.selected().last() else {
-                return;
-            };
-
-            state.log_diff_state.reset();
-
-            let Some(status_file) = state.log_file_tree_view.status_file(path) else {
-                *file_reloc = None;
-                state.log_diff_view = Default::default();
-
-                return;
-            };
-            *file_reloc = Some(SmolStr::new(status_file));
-
-            let id = id.clone();
-            debounce_diff(state, id, status_file.clone());
+            relocate_file_tree(state);
+        }
+        LogMsg::SelectFileTree(position) => {
+            if state.log_file_tree_state.click_at(position) {
+                relocate_file_tree(state);
+            }
         }
         LogMsg::FileTreeOpen => {
             state.log_file_tree_state.key_right();
@@ -451,10 +448,7 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
                 .scroll_vertical(action, state.log_show_view.height());
         }
         LogMsg::ScrollFileList(action) => {
-            let LogRelocate::Concrete {
-                file: file_reloc, ..
-            } = &mut state.log_reloc
-            else {
+            let LogRelocate::Concrete { .. } = state.log_reloc else {
                 return;
             };
 
@@ -462,26 +456,16 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
                 .log_file_list_state
                 .scroll_lines(action, state.log_file_list_view.height());
 
-            state.log_diff_state.reset();
+            relocate_file_list(state);
+        }
+        LogMsg::SelectFileList(index) => {
+            let LogRelocate::Concrete { .. } = state.log_reloc else {
+                return;
+            };
 
-            if let Some(i) = state.log_file_list_state.selected()
-                && let Some(file) = state.log_file_list_view.lines.get(i).map(|v| {
-                    v.spans
-                        .first()
-                        .map(|v| v.content.as_ref())
-                        .unwrap_or_default()
-                })
-            {
-                *file_reloc = Some(file.into());
+            state.log_file_list_state.select(Some(index));
 
-                if let Some(change) = state
-                    .log_history
-                    .beacons()
-                    .get(state.log_history_state.hovered())
-                {
-                    debounce_diff(state, change.id.clone(), SmolStr::from(file));
-                }
-            }
+            relocate_file_list(state);
         }
         LogMsg::New { parent } => match state.jj_handle.new(&parent).await {
             Ok(_) => {
@@ -664,9 +648,9 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
             state.log_modal_bookmark_list = None;
             state.log_modal_bookmark_list_state.0.select(None);
         }
-        LogMsg::BookmarkListSelect => {
+        LogMsg::BookmarkListSelect { index } => {
             if let Some(list) = &state.log_modal_bookmark_list {
-                match state.log_modal_bookmark_list_state.0.selected() {
+                match index.or(state.log_modal_bookmark_list_state.0.selected()) {
                     Some(0) => {
                         state.log_modal_bookmark_list_state.1 = Some(TextAreaState::default());
                     }
@@ -1000,9 +984,9 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
             state.log_modal_tag_list = None;
             state.log_modal_tag_list_state.0.select(None);
         }
-        LogMsg::TagListSelect => {
+        LogMsg::TagListSelect { index } => {
             if let Some(list) = &state.log_modal_tag_list {
-                match state.log_modal_tag_list_state.0.selected() {
+                match index.or(state.log_modal_tag_list_state.0.selected()) {
                     Some(0) => {
                         state.log_modal_tag_list_state.1 = Some(TextAreaState::default());
                     }
@@ -1173,7 +1157,7 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut DefaultContext
     }
 }
 
-pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) {
+pub fn refresh(state: &mut MainState, ctx: &mut RuntimeContext<Message, State>) {
     let jj_handle = state.jj_handle.clone();
     let mode = state.log_mode.clone();
     ctx.queue().spawn_try(async move {
@@ -1184,13 +1168,13 @@ pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) 
     });
 }
 
-fn spawn_files_list(jj_handle: &JJHandle, ctx: &mut DefaultContext<Message, State>, id: SmolStr) {
+fn spawn_files_list(jj_handle: &JJHandle, ctx: &mut RuntimeContext<Message, State>, id: SmolStr) {
     let jj = jj_handle.clone();
     ctx.queue()
         .spawn_try(async move { jj.diff_sum(&id).await.map(LogMsg::UpdateFileList) });
 }
 
-fn spawn_files_tree(jj_handle: &JJHandle, ctx: &mut DefaultContext<Message, State>, id: SmolStr) {
+fn spawn_files_tree(jj_handle: &JJHandle, ctx: &mut RuntimeContext<Message, State>, id: SmolStr) {
     let jj = jj_handle.clone();
     ctx.queue().spawn_try(async move {
         jj.diff_files(&id)
@@ -1208,6 +1192,77 @@ fn debounce_show(state: &mut MainState, id: SmolStr) {
                 .await
                 .map(|text| LogMsg::UpdateShow { text, version })
         });
+}
+
+/// Point the show/diff panes at the history change with this id.
+fn relocate_history(state: &mut MainState, id: SmolStr) {
+    state.log_reloc = LogRelocate::Concrete {
+        id: id.clone(),
+        file: None,
+    };
+    state.log_show_state.reset();
+    state.log_diff_state.reset();
+
+    debounce_show(state, id);
+}
+
+/// Point the diff pane at whatever the file tree has selected.
+fn relocate_file_tree(state: &mut MainState) {
+    let LogRelocate::Concrete {
+        id,
+        file: file_reloc,
+    } = &mut state.log_reloc
+    else {
+        return;
+    };
+    let id = id.clone();
+
+    let Some(path) = state.log_file_tree_state.selected().last() else {
+        return;
+    };
+
+    state.log_diff_state.reset();
+
+    let Some(status_file) = state.log_file_tree_view.status_file(path) else {
+        *file_reloc = None;
+        state.log_diff_view = Default::default();
+
+        return;
+    };
+    *file_reloc = Some(SmolStr::new(status_file));
+
+    debounce_diff(state, id, status_file.clone());
+}
+
+/// Point the diff pane at whatever the file list has selected.
+fn relocate_file_list(state: &mut MainState) {
+    let LogRelocate::Concrete {
+        file: file_reloc, ..
+    } = &mut state.log_reloc
+    else {
+        return;
+    };
+
+    state.log_diff_state.reset();
+
+    if let Some(i) = state.log_file_list_state.selected()
+        && let Some(file) = state.log_file_list_view.lines.get(i).map(|v| {
+            v.spans
+                .first()
+                .map(|v| v.content.as_ref())
+                .unwrap_or_default()
+        })
+    {
+        *file_reloc = Some(file.into());
+
+        if let Some(change) = state
+            .log_history
+            .beacons()
+            .get(state.log_history_state.hovered())
+        {
+            debounce_diff(state, change.id.clone(), SmolStr::from(file));
+        }
+    }
 }
 
 fn debounce_diff<S>(state: &mut MainState, id: SmolStr, status_file: S)

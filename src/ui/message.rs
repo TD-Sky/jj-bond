@@ -1,4 +1,4 @@
-use ratatui::crossterm::event::KeyEvent;
+use ratatui::{crossterm::event::KeyEvent, layout::Position};
 use ratzgo::scroll::ScrollAction;
 use smol_str::SmolStr;
 
@@ -45,11 +45,14 @@ pub enum LogMsg {
     FileTreeOpen,
     FileTreeClose,
     ScrollHistory(ScrollAction),
+    SelectHistory(usize),
     ScrollDiff(ScrollAction),
     ScrollHDiff(ScrollAction),
     ScrollShow(ScrollAction),
     ScrollFileList(ScrollAction),
+    SelectFileList(usize),
     ScrollFileTree(ScrollAction),
+    SelectFileTree(Position),
     New { parent: SmolStr },
     Edit { id: SmolStr },
     Desc { id: SmolStr },
@@ -62,12 +65,12 @@ pub enum LogMsg {
     Fetch,
     BookmarkListOpen,
     BookmarkListClose,
-    BookmarkListSelect,
+    BookmarkListSelect { index: Option<usize> },
     BookmarkListScroll(ScrollAction),
     CreatingBookmark { key: KeyEvent },
     TagListOpen,
     TagListClose,
-    TagListSelect,
+    TagListSelect { index: Option<usize> },
     TagListScroll(ScrollAction),
     CreatingTag { key: KeyEvent },
     Undo,
@@ -98,7 +101,9 @@ pub enum BookmarksMsg {
     UpdateTree(TreeText),
     UpdateHistory { text: LogText, version: u32 },
     ScrollTree(ScrollAction),
+    SelectTree(Position),
     ScrollHistory(ScrollAction),
+    SelectHistory(usize),
     ScrollRemotes(ScrollAction),
     BookmarkOpen,
     BookmarkClose,
@@ -115,7 +120,9 @@ pub enum BookmarksMsg {
 pub enum TagsMsg {
     UpdateTree(TreeText),
     ScrollTree(ScrollAction),
+    SelectTree(Position),
     ScrollHistory(ScrollAction),
+    SelectHistory(usize),
     ScrollRemotes(ScrollAction),
     TagOpen,
     TagClose,
@@ -147,7 +154,9 @@ pub enum NotifyMsg {
 #[derive(Debug)]
 pub enum HelpMsg {
     Page(&'static str),
+    Open,
     Scroll(ScrollAction),
+    Select(usize),
     Close,
 }
 

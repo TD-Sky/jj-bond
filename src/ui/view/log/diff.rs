@@ -1,7 +1,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
+    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Color, Style},
     text::Text,
@@ -52,6 +52,15 @@ pub fn view<'a>(
                             content_length: h,
                             viewport: viewport.into(),
                             position: (y as usize).into(),
+                        })
+                        .on_mouse(|mouse| match mouse.kind {
+                            MouseEventKind::ScrollUp => {
+                                Some(LogMsg::ScrollDiff(ScrollAction::Fixed(-10)))
+                            }
+                            MouseEventKind::ScrollDown => {
+                                Some(LogMsg::ScrollDiff(ScrollAction::Fixed(10)))
+                            }
+                            _ => None,
                         }),
                         {
                             let viewport = viewport.clone();
@@ -68,7 +77,17 @@ pub fn view<'a>(
                             position: (x as usize).into(),
                         })
                         .orientation(ScrollbarOrientation::HorizontalBottom)
-                        .decorate(|v| v.thumb_symbol("/")),
+                        .on_mouse(|mouse| match mouse.kind {
+                            MouseEventKind::ScrollUp => {
+                                Some(LogMsg::ScrollHDiff(ScrollAction::Fixed(-10)))
+                            }
+                            MouseEventKind::ScrollDown => {
+                                Some(LogMsg::ScrollHDiff(ScrollAction::Fixed(10)))
+                            }
+                            _ => None,
+                        })
+                        .decorate(|v| v.thumb_symbol("/"))
+                        .style(Style::default().fg(Color::LightYellow)),
                         {
                             let viewport = viewport.clone();
                             move |area| {
@@ -120,7 +139,18 @@ pub fn view<'a>(
             |k| matches!(k.code, KeyCode::Char('l') | KeyCode::Right),
             LogMsg::ScrollHDiff(ScrollAction::Viewport(25)),
         )
-        .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help);
+        .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help)
+        .on_mouse(|mouse, _| {
+            let msg = match mouse.kind {
+                MouseEventKind::Down(MouseButton::Left) if log_focus.is_files() => {
+                    LogMsg::Layout(LogLayout::DIFF)
+                }
+                MouseEventKind::ScrollUp => LogMsg::ScrollDiff(ScrollAction::Fixed(-10)),
+                MouseEventKind::ScrollDown => LogMsg::ScrollDiff(ScrollAction::Fixed(10)),
+                _ => return None,
+            };
+            Some(msg)
+        });
 
     let mut v = blocking(inner);
     if let Some(id) = id {

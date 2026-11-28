@@ -1,6 +1,6 @@
 use bytestring::ByteString;
 use ratatui::macros::constraints;
-use ratzgo::{component::row, core::*, event::DefaultContext};
+use ratzgo::{component::row, core::*, event::RuntimeContext};
 
 use crate::{
     ui::{
@@ -46,7 +46,7 @@ pub fn view<'a>(state: &'a mut MainState) -> impl Component<BookmarksMsg> + 'a {
 pub async fn update(
     state: &mut MainState,
     msg: BookmarksMsg,
-    ctx: &mut DefaultContext<Message, State>,
+    ctx: &mut RuntimeContext<Message, State>,
 ) {
     match msg {
         BookmarksMsg::UpdateTree(v) => {
@@ -92,15 +92,23 @@ pub async fn update(
         }
         BookmarksMsg::ScrollTree(v) => {
             state.bookmarks_state.scroll_lines(v);
-            if let Some((bookmark, remote)) = selected_bookmark(state) {
-                state.bookmarks_history_state.reset();
-                debounce_history(state, bookmark, remote);
+            refresh_history(state);
+        }
+        BookmarksMsg::SelectTree(position) => {
+            if state.bookmarks_state.click_at(position) {
+                refresh_history(state);
             }
         }
         BookmarksMsg::ScrollHistory(v) => {
             state
                 .bookmarks_history_state
                 .scroll_vertical(&state.bookmarks_history_view, v);
+        }
+        BookmarksMsg::SelectHistory(index) => {
+            state.bookmarks_history_state.hover(index);
+            state
+                .bookmarks_history_state
+                .scroll_vertical_fit(&state.bookmarks_history_view);
         }
         BookmarksMsg::BookmarkOpen => {
             let path = state.bookmarks_state.selected().to_vec();
@@ -256,7 +264,7 @@ pub async fn update(
     }
 }
 
-pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) {
+pub fn refresh(state: &mut MainState, ctx: &mut RuntimeContext<Message, State>) {
     let jj_handle = state.jj_handle.clone();
     ctx.queue().spawn_try(async move {
         jj_handle
@@ -264,6 +272,13 @@ pub fn refresh(state: &mut MainState, ctx: &mut DefaultContext<Message, State>) 
             .await
             .map(|v| BookmarksMsg::UpdateTree(TreeText::new(v)))
     });
+}
+
+fn refresh_history(state: &mut MainState) {
+    if let Some((bookmark, remote)) = selected_bookmark(state) {
+        state.bookmarks_history_state.reset();
+        debounce_history(state, bookmark, remote);
+    }
 }
 
 fn debounce_history(state: &mut MainState, bookmark: ByteString, remote: Option<ByteString>) {

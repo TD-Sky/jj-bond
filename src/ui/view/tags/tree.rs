@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use bytestring::ByteString;
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
+    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Modifier, Style},
     widgets::Padding,
@@ -56,7 +56,11 @@ pub fn view<'a>(
                     |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                     TagsMsg::DeleteConfirm(false).into(),
                 )
-                .on_key(|k| k.code == KeyCode::Char('?'), TagsMsg::Help.into()),
+                .on_key(|k| k.code == KeyCode::Char('?'), TagsMsg::Help.into())
+                .on_click(
+                    || TagsMsg::DeleteConfirm(true).into(),
+                    || TagsMsg::DeleteConfirm(false).into(),
+                ),
             modal_area,
         );
     } else if let Some(push) = modal_push {
@@ -73,7 +77,11 @@ pub fn view<'a>(
                 |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
                 TagsMsg::PushConfirm(false).into(),
             )
-            .on_key(|k| k.code == KeyCode::Char('?'), TagsMsg::Help.into()),
+            .on_key(|k| k.code == KeyCode::Char('?'), TagsMsg::Help.into())
+            .on_click(
+                || TagsMsg::PushConfirm(true).into(),
+                || TagsMsg::PushConfirm(false).into(),
+            ),
             modal_area,
         );
     } else if let Some((remotes, state)) = modal_remotes {
@@ -158,6 +166,12 @@ pub fn view<'a>(
                 _ => return None,
             };
             Some(msg)
+        })
+        .on_mouse(|mouse, at| match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => at.map(TagsMsg::SelectTree),
+            MouseEventKind::ScrollUp => Some(TagsMsg::ScrollTree(ScrollAction::Fixed(-3))),
+            MouseEventKind::ScrollDown => Some(TagsMsg::ScrollTree(ScrollAction::Fixed(3))),
+            _ => None,
         });
 
     block(inner)
@@ -169,6 +183,11 @@ pub fn view<'a>(
                 content_length: height,
                 viewport: area.into(),
                 position,
+            })
+            .on_mouse(|mouse| match mouse.kind {
+                MouseEventKind::ScrollUp => Some(TagsMsg::ScrollTree(ScrollAction::Fixed(-3))),
+                MouseEventKind::ScrollDown => Some(TagsMsg::ScrollTree(ScrollAction::Fixed(3))),
+                _ => None,
             }),
             {
                 let viewport = area.clone();

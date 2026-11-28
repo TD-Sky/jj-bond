@@ -1,7 +1,7 @@
-use std::{cell::Cell, cmp::Ordering, rc::Rc};
+use std::{any, cell::Cell, cmp::Ordering, rc::Rc};
 
 use ratatui::{
-    crossterm::event::KeyEvent,
+    crossterm::event::{KeyEvent, MouseEvent},
     layout::Rect,
     prelude::Buffer,
     style::{Color, Modifier},
@@ -19,12 +19,33 @@ use crate::utils::{
     tui::{JJChange, LogText},
 };
 
-#[derive(Debug)]
+type OnMouse<'a, Message> =
+    Box<dyn FnMut(&MouseEvent, &LogHistoryState, ChangeAttrs<'_>) -> Option<Message> + 'a>;
+
 pub struct LogHistory<'a, Message> {
     text: &'a LogText,
     state: &'a mut LogHistoryState,
     activity: bool,
     on_key: OnKey<'a, Message>,
+    on_mouse: Option<OnMouse<'a, Message>>,
+}
+
+impl<Message> std::fmt::Debug for LogHistory<'_, Message>
+where
+    Message: std::fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogHistory")
+            .field("text", &self.text)
+            .field("state", &self.state)
+            .field("activity", &self.activity)
+            .field("on_key", &self.on_key)
+            .field(
+                "on_mouse",
+                &format_args!("<closure of `{}`>", any::type_name_of_val(&self.on_mouse)),
+            )
+            .finish()
+    }
 }
 
 impl<'a, Message> LogHistory<'a, Message> {
@@ -34,7 +55,16 @@ impl<'a, Message> LogHistory<'a, Message> {
             state,
             activity: false,
             on_key: Default::default(),
+            on_mouse: None,
         }
+    }
+
+    pub fn on_mouse<F>(mut self, f: F) -> Self
+    where
+        F: FnMut(&MouseEvent, &LogHistoryState, ChangeAttrs<'_>) -> Option<Message> + 'a,
+    {
+        self.on_mouse = Some(Box::new(f));
+        self
     }
 }
 
@@ -56,6 +86,18 @@ where
 
     fn handle_key(&mut self, key: &KeyEvent) -> Option<Message> {
         self.on_key.key(key)
+    }
+
+    fn handle_mouse(&mut self, mouse: &MouseEvent) -> Option<Message> {
+        let on_mouse = self.on_mouse.as_mut()?;
+        let attrs = ChangeAttrs {
+            text: self.text,
+            area: self.state.area.get(),
+            offset: self.state.scroll.0,
+            cur: 0,
+        };
+
+        on_mouse(mouse, self.state, attrs)
     }
 
     fn adapt(&mut self, buf: &mut Buffer) {
@@ -120,6 +162,53 @@ where
         Paragraph::new(text)
             .scroll(self.state.scroll)
             .render(self.area(), buf);
+    }
+}
+
+/// `(index, area)` of every change visible in the viewport, top to bottom.
+#[derive(Debug)]
+pub struct ChangeAttrs<'a> {
+    text: &'a LogText,
+    area: Rect,
+    offset: u16,
+    cur: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ChangeAttr {
+    pub area: Rect,
+}
+
+impl Iterator for ChangeAttrs<'_> {
+    type Item = (usize, ChangeAttr);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            let change = self.text.beacons().get(self.cur)?;
+            let index = self.cur;
+            self.cur += 1;
+
+            let offset = usize::from(self.offset);
+            let start = change.range_line.start.max(offset);
+            let end = change
+                .range_line
+                .end
+                .min(offset + usize::from(self.area.height));
+            if start >= end {
+                continue;
+            }
+
+            return Some((
+                index,
+                ChangeAttr {
+                    area: Rect {
+                        y: self.area.y + (start - offset) as u16,
+                        height: (end - start) as u16,
+                        ..self.area
+                    },
+                },
+            ));
+        }
     }
 }
 
