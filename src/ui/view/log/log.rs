@@ -721,6 +721,9 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut RuntimeContext
                     KeyCode::Backspace => {
                         input.delete_char();
                     }
+                    KeyCode::Delete => {
+                        input.delete_next_char();
+                    }
                     _ => (),
                 }
             } else if key.modifiers == KeyModifiers::CONTROL {
@@ -1055,6 +1058,9 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut RuntimeContext
                     }
                     KeyCode::Backspace => {
                         input.delete_char();
+                    }
+                    KeyCode::Delete => {
+                        input.delete_next_char();
                     }
                     _ => (),
                 }
