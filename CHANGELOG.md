@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.11] - 2026-12-02
+
+### Bug Fixes
+
+- *(edit)* Delete the previous char when using BACKSPACE to edit (#16)
+
+### Features
+
+- *(edit)* Add DELETE key to delete next char when editing
+
 ## [0.1.10] - 2026-11-28
 
 ### Features
