@@ -719,7 +719,6 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut RuntimeContext
                         state.log_modal_bookmark_list_state.1.take();
                     }
                     KeyCode::Backspace => {
-                        input.move_cursor(CursorMove::Forward);
                         input.delete_char();
                     }
                     _ => (),
@@ -1055,7 +1054,6 @@ pub async fn update(state: &mut MainState, msg: LogMsg, ctx: &mut RuntimeContext
                         state.log_modal_tag_list_state.1.take();
                     }
                     KeyCode::Backspace => {
-                        input.move_cursor(CursorMove::Forward);
                         input.delete_char();
                     }
                     _ => (),
