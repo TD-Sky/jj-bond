@@ -1,7 +1,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
+    crossterm::event::{MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Color, Style},
     text::Text,
@@ -103,43 +103,6 @@ pub fn view<'a>(
 
     let inner = paragraph(view, state)
         .active(log_focus.is_diff())
-        .on_key(
-            |k| k.code == KeyCode::Esc,
-            LogMsg::Layout(LogLayout::FILES_DIFF),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('j') | KeyCode::Down),
-            LogMsg::ScrollDiff(ScrollAction::Fixed(1)),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('k') | KeyCode::Up),
-            LogMsg::ScrollDiff(ScrollAction::Fixed(-1)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('d') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollDiff(ScrollAction::Viewport(50)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('u') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollDiff(ScrollAction::Viewport(-50)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('f') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollDiff(ScrollAction::Viewport(100)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('b') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollDiff(ScrollAction::Viewport(-100)),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('h') | KeyCode::Left),
-            LogMsg::ScrollHDiff(ScrollAction::Viewport(-25)),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('l') | KeyCode::Right),
-            LogMsg::ScrollHDiff(ScrollAction::Viewport(25)),
-        )
-        .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help)
         .on_mouse(|mouse, _| {
             let msg = match mouse.kind {
                 MouseEventKind::Down(MouseButton::Left) if log_focus.is_files() => {

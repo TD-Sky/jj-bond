@@ -15,6 +15,7 @@ use thin_cell::unsync::ThinCell;
 
 use crate::{
     config::Config,
+    keymap::Mode,
     ui::{
         Message,
         components::{LogHistoryState, TextAreaState, TreeState},
@@ -22,21 +23,24 @@ use crate::{
             help,
             log::{LogFocus, LogLayout},
             nav::Tab,
-            notification,
+            notification, which_key,
         },
     },
     utils::{
         jj::{Abandon, Duplicate, JJHandle, LogMode, Rebase, Split, Squash},
         tui::{BoxText, CompactPathTree, LogText, TreeText},
+        tui_which_key::WhichKey,
     },
 };
 
 #[derive(Debug, Default)]
 pub struct State {
     pub config: Config,
+    pub which_key: ThinCell<WhichKey<Mode>>,
     pub main: MainState,
     pub notify: notification::State,
     pub help: help::State,
+    pub which_key_popup: which_key::State,
 }
 
 #[derive(Debug, Default)]

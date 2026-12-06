@@ -1,14 +1,14 @@
 use std::{cell::Cell, collections::HashMap, rc::Rc, sync::LazyLock};
 
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
+    crossterm::event::{MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style},
     widgets::Cell as TableCell,
 };
 use ratzgo::{
     component::{BorderType, Row, ScrollbarParams, TableState, block, scrollbar, table},
-    core::{BindArea, Component, OnKeyBuilder, RatPosition},
+    core::{BindArea, Component, RatPosition},
     scroll::ScrollAction,
 };
 use serde::Deserialize;
@@ -68,27 +68,6 @@ pub fn keymap<'a>(
                     .add_modifier(Modifier::BOLD),
             )
             .highlight_symbol("▶ ")
-        })
-        .on_key_with(|k| {
-            let msg = match k.code {
-                KeyCode::Char('j') | KeyCode::Down => HelpMsg::Scroll(ScrollAction::Fixed(1)),
-                KeyCode::Char('k') | KeyCode::Up => HelpMsg::Scroll(ScrollAction::Fixed(-1)),
-                KeyCode::Char('d') if k.modifiers == KeyModifiers::CONTROL => {
-                    HelpMsg::Scroll(ScrollAction::Viewport(50))
-                }
-                KeyCode::Char('u') if k.modifiers == KeyModifiers::CONTROL => {
-                    HelpMsg::Scroll(ScrollAction::Viewport(-50))
-                }
-                KeyCode::Char('f') if k.modifiers == KeyModifiers::CONTROL => {
-                    HelpMsg::Scroll(ScrollAction::Viewport(100))
-                }
-                KeyCode::Char('b') if k.modifiers == KeyModifiers::CONTROL => {
-                    HelpMsg::Scroll(ScrollAction::Viewport(-100))
-                }
-                KeyCode::Esc => HelpMsg::Close,
-                _ => return None,
-            };
-            Some(msg)
         })
         .on_mouse(move |mouse, state| match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {

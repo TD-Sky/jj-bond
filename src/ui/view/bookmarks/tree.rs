@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use bytestring::ByteString;
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
+    crossterm::event::{MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Modifier, Style},
     text::Text,
@@ -49,15 +49,6 @@ pub fn view<'a>(
                 " Delete Bookmark ",
                 format!("delete bookmark `{bookmark}` ?"),
             )
-            .on_key(
-                |k| k.code == KeyCode::Char('y'),
-                BookmarksMsg::DeleteConfirm(true).into(),
-            )
-            .on_key(
-                |k| k.code == KeyCode::Char('n') || k.code == KeyCode::Esc,
-                BookmarksMsg::DeleteConfirm(false).into(),
-            )
-            .on_key(|k| k.code == KeyCode::Char('?'), BookmarksMsg::Help.into())
             .on_click(
                 || BookmarksMsg::DeleteConfirm(true).into(),
                 || BookmarksMsg::DeleteConfirm(false).into(),
@@ -68,34 +59,7 @@ pub fn view<'a>(
         let inner = list(state)
             .items(remotes.iter().map(|v| v.as_str()).collect::<Text<'_>>())
             .decorate(|v| v.highlight_style(Style::default().add_modifier(Modifier::REVERSED)))
-            .active(true)
-            .on_key_with(|k| {
-                let msg = match k.code {
-                    KeyCode::Char('k') | KeyCode::Up => {
-                        BookmarksMsg::ScrollRemotes(ScrollAction::Fixed(-1))
-                    }
-                    KeyCode::Char('j') | KeyCode::Down => {
-                        BookmarksMsg::ScrollRemotes(ScrollAction::Fixed(1))
-                    }
-                    KeyCode::Char('d') if k.modifiers == KeyModifiers::CONTROL => {
-                        BookmarksMsg::ScrollRemotes(ScrollAction::Viewport(50))
-                    }
-                    KeyCode::Char('u') if k.modifiers == KeyModifiers::CONTROL => {
-                        BookmarksMsg::ScrollRemotes(ScrollAction::Viewport(-50))
-                    }
-                    KeyCode::Char('f') if k.modifiers == KeyModifiers::CONTROL => {
-                        BookmarksMsg::ScrollRemotes(ScrollAction::Viewport(100))
-                    }
-                    KeyCode::Char('b') if k.modifiers == KeyModifiers::CONTROL => {
-                        BookmarksMsg::ScrollRemotes(ScrollAction::Viewport(-100))
-                    }
-                    KeyCode::Enter => BookmarksMsg::TrackConfirm(true),
-                    KeyCode::Esc => BookmarksMsg::TrackConfirm(false),
-                    KeyCode::Char('?') => BookmarksMsg::Help,
-                    _ => return None,
-                };
-                Some(msg.into())
-            });
+            .active(true);
 
         mount_point.mount(
             block(inner)
@@ -113,43 +77,6 @@ pub fn view<'a>(
         .bind_area(area)
         .active(true)
         .decorate(|v| v.highlight_style(Style::default().add_modifier(Modifier::REVERSED)))
-        .on_key_with(|k| {
-            let msg = match k.code {
-                KeyCode::Char('K') | KeyCode::Up if k.modifiers == KeyModifiers::SHIFT => {
-                    BookmarksMsg::ScrollHistory(ScrollAction::Viewport(-25))
-                }
-                KeyCode::Char('J') | KeyCode::Down if k.modifiers == KeyModifiers::SHIFT => {
-                    BookmarksMsg::ScrollHistory(ScrollAction::Viewport(25))
-                }
-                KeyCode::Char('k') | KeyCode::Up => {
-                    BookmarksMsg::ScrollTree(ScrollAction::Fixed(-1))
-                }
-                KeyCode::Char('j') | KeyCode::Down => {
-                    BookmarksMsg::ScrollTree(ScrollAction::Fixed(1))
-                }
-                KeyCode::Char('d') if k.modifiers == KeyModifiers::CONTROL => {
-                    BookmarksMsg::ScrollTree(ScrollAction::Viewport(50))
-                }
-                KeyCode::Char('u') if k.modifiers == KeyModifiers::CONTROL => {
-                    BookmarksMsg::ScrollTree(ScrollAction::Viewport(-50))
-                }
-                KeyCode::Char('f') if k.modifiers == KeyModifiers::CONTROL => {
-                    BookmarksMsg::ScrollTree(ScrollAction::Viewport(100))
-                }
-                KeyCode::Char('b') if k.modifiers == KeyModifiers::CONTROL => {
-                    BookmarksMsg::ScrollTree(ScrollAction::Viewport(-100))
-                }
-                KeyCode::Char('l') | KeyCode::Right => BookmarksMsg::BookmarkOpen,
-                KeyCode::Char('h') | KeyCode::Left => BookmarksMsg::BookmarkClose,
-                KeyCode::Char('t') => BookmarksMsg::Track,
-                KeyCode::Char('u') => BookmarksMsg::Untrack,
-                KeyCode::Char('d') => BookmarksMsg::Delete,
-                KeyCode::Enter => BookmarksMsg::ViewHistory,
-                KeyCode::Char('?') => BookmarksMsg::Help,
-                _ => return None,
-            };
-            Some(msg)
-        })
         .on_mouse(|mouse, at| match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => at.map(BookmarksMsg::SelectTree),
             MouseEventKind::ScrollUp => Some(BookmarksMsg::ScrollTree(ScrollAction::Fixed(-3))),
