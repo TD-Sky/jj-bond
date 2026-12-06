@@ -1,8 +1,4 @@
-use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers, MouseEventKind},
-    layout::Constraint,
-    widgets::Padding,
-};
+use ratatui::{crossterm::event::MouseEventKind, layout::Constraint, widgets::Padding};
 use ratzgo::{
     component::{BorderType, ScrollbarParams, block, paragraph, scrollbar},
     core::*,
@@ -19,27 +15,6 @@ pub fn view<'a>(state: &'a mut MainState) -> impl Component<OpMsg> + 'a {
     let inner = paragraph(state.op_view.get(), &mut state.op_state)
         .bind_area(&state.op_area)
         .active(true)
-        .on_key_with(|k| {
-            let msg = match k.code {
-                KeyCode::Char('k') | KeyCode::Up => OpMsg::Scroll(ScrollAction::Fixed(-1)),
-                KeyCode::Char('j') | KeyCode::Down => OpMsg::Scroll(ScrollAction::Fixed(1)),
-                KeyCode::Char('d') if k.modifiers == KeyModifiers::CONTROL => {
-                    OpMsg::Scroll(ScrollAction::Viewport(50))
-                }
-                KeyCode::Char('u') if k.modifiers == KeyModifiers::CONTROL => {
-                    OpMsg::Scroll(ScrollAction::Viewport(-50))
-                }
-                KeyCode::Char('f') if k.modifiers == KeyModifiers::CONTROL => {
-                    OpMsg::Scroll(ScrollAction::Viewport(100))
-                }
-                KeyCode::Char('b') if k.modifiers == KeyModifiers::CONTROL => {
-                    OpMsg::Scroll(ScrollAction::Viewport(-100))
-                }
-                KeyCode::Char('?') => OpMsg::Help,
-                _ => return None,
-            };
-            Some(msg)
-        })
         .on_mouse(|mouse, _| {
             let msg = match mouse.kind {
                 MouseEventKind::ScrollUp => OpMsg::Scroll(ScrollAction::Fixed(-10)),

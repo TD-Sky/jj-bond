@@ -315,7 +315,15 @@ impl LogHistoryState {
     ) -> Option<&'a JJChange> {
         let (i, change) = match action {
             ScrollAction::Fixed(n) => {
-                let i = self.hover.checked_add_signed(n as isize)?;
+                // `vscroll -9999` / `vscroll 9999` mean "all the way up / down": a step past
+                // either end lands on the first or last change instead of finding nothing.
+                let last = log.beacons().len().saturating_sub(1);
+                let i = self.hover.saturating_add_signed(n as isize).min(last);
+
+                if i == self.hover {
+                    return None;
+                }
+
                 let change = log.beacons().get(i)?;
 
                 (i, change)
@@ -378,5 +386,67 @@ impl<'a, Message> Activable for LogHistory<'a, Message> {
 impl<'a, Message> OnKeyBuilder<'a, Message> for LogHistory<'a, Message> {
     fn on_key_mut(&mut self) -> &mut OnKey<'a, Message> {
         &mut self.on_key
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ratzgo::scroll::ScrollAction;
+
+    use super::*;
+    use crate::utils::tui::LogText;
+
+    fn log(count: usize) -> LogText {
+        let mut text = String::new();
+
+        for i in 0..count {
+            // one change is two lines: the beacon line and its message line (`parse_changes`
+            // skips the line after each beacon)
+            text.push_str(&format!(
+                "\x1b[35m@\x1b[0m\x1b[36ma{i}\x1b[0m\x1b[33mb{i}\x1b[0m change {i}\n  message {i}\n"
+            ));
+        }
+
+        LogText::new(text.into_bytes())
+    }
+
+    #[test]
+    fn a_fixed_step_past_either_end_lands_on_the_end() {
+        let log = log(4);
+        assert_eq!(log.beacons().len(), 4, "beacons must parse");
+
+        let mut state = LogHistoryState::default();
+        state.hover(2);
+
+        let change = state
+            .scroll_vertical(&log, ScrollAction::Fixed(-9999))
+            .expect("to top");
+        assert_eq!(change.id, log.beacons()[0].id);
+        assert_eq!(state.hovered(), 0);
+
+        // already at the top: a step further up does nothing
+        assert!(
+            state
+                .scroll_vertical(&log, ScrollAction::Fixed(-1))
+                .is_none()
+        );
+        assert_eq!(state.hovered(), 0);
+
+        let change = state
+            .scroll_vertical(&log, ScrollAction::Fixed(9999))
+            .expect("to bottom");
+        assert_eq!(change.id, log.beacons()[3].id);
+        assert_eq!(state.hovered(), 3);
+        assert!(
+            state
+                .scroll_vertical(&log, ScrollAction::Fixed(1))
+                .is_none()
+        );
+
+        // an ordinary step still moves one change
+        state
+            .scroll_vertical(&log, ScrollAction::Fixed(-1))
+            .expect("one up");
+        assert_eq!(state.hovered(), 2);
     }
 }

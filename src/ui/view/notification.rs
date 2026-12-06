@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use ratatui::{crossterm::event::KeyCode, macros::constraint};
+use ratatui::macros::constraint;
 use ratzgo::{component::MountPoint, core::*};
 
 use crate::ui::{Message, NotifyMsg, components::Notification};
@@ -23,7 +23,6 @@ pub fn view<'a>(
                 format!("{} : {}", event.level, event.target),
                 event.text.clone(),
             )
-            .on_key(|key| key.code == KeyCode::Esc, NotifyMsg::Confirm.into())
             .on_click(|| NotifyMsg::Confirm.into()),
             |area| area.centered(constraint!(==1/2), constraint!(==3/5)),
         );

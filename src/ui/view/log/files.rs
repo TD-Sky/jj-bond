@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use bytestring::ByteString;
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind},
+    crossterm::event::{MouseButton, MouseEventKind},
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style},
     text::Text,
@@ -21,7 +21,7 @@ use crate::{
     ui::{
         FilesView, LogMsg,
         components::{Tree, TreeState},
-        view::log::{LogFocus, LogLayout},
+        view::log::LogFocus,
     },
     utils::tui::CompactPathTree,
 };
@@ -75,10 +75,6 @@ pub fn view<'a>(
 
     v.bordered()
         .border_type(BorderType::Rounded)
-        .on_key(
-            |k| k.code == KeyCode::Tab,
-            LogMsg::FilesViewSelect(toggled(tab)),
-        )
         .top_component(tabs(tab), tabs_area)
         .right_component_opt(
             scrollbar(ScrollbarParams {
@@ -159,39 +155,6 @@ fn list<'a>(
         .bind_area(area)
         .active(log_focus.is_files())
         .decorate(|v| v.highlight_style(Style::new().add_modifier(Modifier::REVERSED)))
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('j') | KeyCode::Down),
-            LogMsg::ScrollFileList(ScrollAction::Fixed(1)),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('k') | KeyCode::Up),
-            LogMsg::ScrollFileList(ScrollAction::Fixed(-1)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('d') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileList(ScrollAction::Viewport(50)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('u') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileList(ScrollAction::Viewport(-50)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('f') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileList(ScrollAction::Viewport(100)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('b') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileList(ScrollAction::Viewport(-100)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Enter,
-            LogMsg::Layout(LogLayout::DIFF),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Esc,
-            LogMsg::Layout(LogLayout::HISTORY_FILES),
-        )
-        .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help)
         .on_mouse(|mouse, _, mut attrs| match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let (index, _) = attrs.find(|(_, v)| v.area.contains(mouse.position()))?;
@@ -214,58 +177,10 @@ fn tree<'a>(
         .bind_area(area)
         .active(log_focus.is_files())
         .decorate(|v| v.highlight_style(Style::new().add_modifier(Modifier::REVERSED)))
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('j') | KeyCode::Down),
-            LogMsg::ScrollFileTree(ScrollAction::Fixed(1)),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('k') | KeyCode::Up),
-            LogMsg::ScrollFileTree(ScrollAction::Fixed(-1)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('d') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileTree(ScrollAction::Viewport(50)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('u') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileTree(ScrollAction::Viewport(-50)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('f') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileTree(ScrollAction::Viewport(100)),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('b') && k.modifiers == KeyModifiers::CONTROL,
-            LogMsg::ScrollFileTree(ScrollAction::Viewport(-100)),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('l') | KeyCode::Right),
-            LogMsg::FileTreeOpen,
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('h') | KeyCode::Left),
-            LogMsg::FileTreeClose,
-        )
-        .on_key(
-            |k| k.code == KeyCode::Enter,
-            LogMsg::Layout(LogLayout::DIFF),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Esc,
-            LogMsg::Layout(LogLayout::HISTORY_FILES),
-        )
-        .on_key(|k| k.code == KeyCode::Char('?'), LogMsg::Help)
         .on_mouse(|mouse, at| match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => at.map(LogMsg::SelectFileTree),
             MouseEventKind::ScrollUp => Some(LogMsg::ScrollFileTree(ScrollAction::Fixed(-3))),
             MouseEventKind::ScrollDown => Some(LogMsg::ScrollFileTree(ScrollAction::Fixed(3))),
             _ => None,
         })
-}
-
-fn toggled(tab: FilesView) -> FilesView {
-    match tab {
-        FilesView::List => FilesView::Tree,
-        FilesView::Tree => FilesView::List,
-    }
 }

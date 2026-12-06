@@ -22,6 +22,7 @@ pub enum Message {
     Op(OpMsg),
     Notify(NotifyMsg),
     Help(HelpMsg),
+    WhichKey(WhichKeyMsg),
     Refresh,
     Exit,
 }
@@ -145,6 +146,20 @@ pub enum OpMsg {
     Help,
 }
 
+/// What the `WhichKey` state machine has to say about one key press.
+#[derive(Debug)]
+pub enum WhichKeyMsg {
+    /// The key extends a sequence; the popup shows the new candidates.
+    Advance,
+    /// A sequence was in progress and this key does not continue it.
+    Rejected { keys: String },
+    /// A sequence matched a `run` that does not parse.
+    Invalid { run: String, error: String },
+    /// A sequence matched an action in the table of `Mode`; `keymap::run::dispatch` turns it
+    /// into a message, resolving a scroll's target against the active bits.
+    Run(Box<crate::keymap::run::Command>, crate::keymap::Mode),
+}
+
 #[derive(Debug)]
 pub enum NotifyMsg {
     LogEvent(ratzgo::log::Event),
@@ -193,6 +208,12 @@ impl From<OpMsg> for Message {
 impl From<NotifyMsg> for Message {
     fn from(v: NotifyMsg) -> Self {
         Self::Notify(v)
+    }
+}
+
+impl From<WhichKeyMsg> for Message {
+    fn from(v: WhichKeyMsg) -> Self {
+        Self::WhichKey(v)
     }
 }
 

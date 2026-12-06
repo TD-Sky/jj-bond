@@ -1,5 +1,4 @@
 use ratatui::{
-    crossterm::event::{KeyCode, KeyModifiers},
     macros::constraints,
     style::{Color, Modifier, Style},
     text::{Line, Text},
@@ -7,7 +6,6 @@ use ratatui::{
 use ratzgo::{
     component::{BorderType, Borders, ListState, block, column, line, list, row},
     core::*,
-    scroll::ScrollAction,
 };
 
 use crate::ui::LogMsg;
@@ -105,31 +103,7 @@ pub fn view<'a>(
     let inner = row! [
         constraints![*=1, *=1];
         [from_list, to_list]
-    ]
-    .on_key_with(move |key| {
-        let msg = match key.code {
-            KeyCode::Char('k') | KeyCode::Up => LogMsg::RebaseListScroll(ScrollAction::Fixed(-1)),
-            KeyCode::Char('j') | KeyCode::Down => LogMsg::RebaseListScroll(ScrollAction::Fixed(1)),
-            KeyCode::Char('d') if key.modifiers == KeyModifiers::CONTROL => {
-                LogMsg::RebaseListScroll(ScrollAction::Viewport(50))
-            }
-            KeyCode::Char('u') if key.modifiers == KeyModifiers::CONTROL => {
-                LogMsg::RebaseListScroll(ScrollAction::Viewport(-50))
-            }
-            KeyCode::Char('f') if key.modifiers == KeyModifiers::CONTROL => {
-                LogMsg::RebaseListScroll(ScrollAction::Viewport(100))
-            }
-            KeyCode::Char('b') if key.modifiers == KeyModifiers::CONTROL => {
-                LogMsg::RebaseListScroll(ScrollAction::Viewport(-100))
-            }
-            KeyCode::Enter => LogMsg::RebaseListSelect,
-            KeyCode::Esc if choosing_to => LogMsg::RebaseListBack,
-            KeyCode::Esc => LogMsg::RebaseListClose,
-            KeyCode::Char('?') => LogMsg::Help,
-            _ => return None,
-        };
-        Some(msg)
-    });
+    ];
 
     block(inner)
         .bordered()

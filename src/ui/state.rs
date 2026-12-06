@@ -15,6 +15,7 @@ use thin_cell::unsync::ThinCell;
 
 use crate::{
     config::Config,
+    keymap::WhichKeyState,
     ui::{
         Message,
         components::{LogHistoryState, TextAreaState, TreeState},
@@ -22,7 +23,7 @@ use crate::{
             help,
             log::{LogFocus, LogLayout},
             nav::Tab,
-            notification,
+            notification, which_key,
         },
     },
     utils::{
@@ -37,6 +38,11 @@ pub struct State {
     pub main: MainState,
     pub notify: notification::State,
     pub help: help::State,
+    /// Shared with the `WithWhichKey` layer and the prefix popup, which sit in different
+    /// parts of the (per-frame rebuilt) view tree.
+    pub which_key: ThinCell<WhichKeyState>,
+    /// The prefix popup's view state.
+    pub which_key_popup: which_key::State,
 }
 
 #[derive(Debug, Default)]

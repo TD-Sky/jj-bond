@@ -1,5 +1,13 @@
 pub mod cli;
 pub mod config;
+pub mod keymap {
+    mod keymap;
+    pub mod run;
+    // #[cfg(test)]
+    // mod tests;
+
+    pub use keymap::*;
+}
 pub mod ui {
     mod app;
     mod state;
@@ -9,6 +17,7 @@ pub mod ui {
         pub mod nav;
         pub mod notification;
         pub mod root;
+        pub mod which_key;
         pub mod log {
             mod bookmark_list;
             mod diff;
@@ -65,7 +74,7 @@ pub mod ui {
     pub use app::run;
     pub use message::*;
     pub use state::*;
-    pub use view::root;
+    pub use view::{log::LogLayout, nav::Tab, root};
 }
 pub mod utils {
     mod alloc;
@@ -90,4 +99,18 @@ pub mod utils {
         pub use tree::*;
     }
     pub mod log;
+    pub mod tui_which_key {
+        mod engine;
+        mod interface;
+        pub mod component {
+            mod popup;
+            mod with;
+
+            pub use popup::*;
+            pub use with::*;
+        }
+
+        pub use engine::*;
+        pub use interface::*;
+    }
 }
