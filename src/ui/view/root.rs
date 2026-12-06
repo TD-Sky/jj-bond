@@ -1,7 +1,8 @@
 use std::time::Duration;
 
+use enumflags2::BitFlags;
 use futures_util::StreamExt;
-use ratatui::{crossterm::event::KeyCode, macros::constraints};
+use ratatui::macros::constraints;
 use ratzgo::{
     component::{column, stack},
     core::*,
@@ -11,10 +12,13 @@ use ratzgo::{
 
 use crate::{
     config::Config,
+    keymap::{self, Mode},
     ui::{
-        BookmarksMsg, HelpMsg, LogMsg, Message, NavMsg, NotifyMsg, OpMsg, State, TagsMsg,
+        BookmarksMsg, HelpMsg, LogMsg, Message, NotifyMsg, OpMsg, State, TagsMsg, WhichKeyMsg,
+        components::{WhichKeyLayer, which_key_popup},
         view::{
             bookmarks, help, hint, log,
+            log::LogFocus,
             nav::{self, Tab},
             notification, operations, tags,
         },
@@ -57,6 +61,12 @@ pub async fn init(state: &mut State, ctx: &mut RuntimeContext<Message, State>) {
         .set(ctx.make_debounce(debounce_duration))
         .expect("tags history debounce must only be initialized once");
 
+    state.config.keymap.install(&mut state.which_key.borrow());
+
+    for diagnostic in state.config.keymap.diagnostics() {
+        ratzgo::log::error("keymap", diagnostic.clone());
+    }
+
     state.main.log_file_tree_state.position = ScrollPosition::shared();
     state.main.log_modal_tag_list_state.0.area = Area::shared();
     state.main.log_modal_tag_list_state.0.position = ScrollPosition::shared();
@@ -87,14 +97,86 @@ pub async fn init(state: &mut State, ctx: &mut RuntimeContext<Message, State>) {
     ctx.queue().push(Message::Refresh);
 }
 
+/// Which keymap modes take part in matching this frame.
+fn active_modes(state: &State) -> BitFlags<Mode> {
+    let main = &state.main;
+    let mut modes = BitFlags::empty();
+
+    // while a name is being typed every printable key belongs to the textarea
+    let typing =
+        main.log_modal_tag_list_state.1.is_some() || main.log_modal_bookmark_list_state.1.is_some();
+
+    if !typing {
+        modes |= Mode::Global;
+    }
+
+    if state.help.page.is_some() {
+        modes |= Mode::Help;
+    }
+
+    match main.nav_tab {
+        Tab::Log => {
+            let confirm = main.log_abandon.is_some()
+                || main.log_squash.is_some()
+                || main.log_rebase.is_some()
+                || main.log_duplicate.is_some()
+                || main.log_split.is_some()
+                || main.log_modal_undo_state
+                || main.log_modal_redo_state;
+
+            modes |= if confirm {
+                Mode::ConfirmModal
+            } else if main.log_modal_unsync.is_some() {
+                Mode::LogUnsync
+            } else if main.log_modal_tag_list.is_some() {
+                Mode::LogTagList
+            } else if main.log_modal_bookmark_list.is_some() {
+                Mode::LogBookmarkList
+            } else if main.log_modal_rebase_list.is_some() {
+                Mode::LogRebaseList
+            } else {
+                match main.log_focus {
+                    LogFocus::History => Mode::LogHistory,
+                    LogFocus::Files => Mode::LogFilesDiff,
+                    LogFocus::Diff => Mode::LogDiff,
+                }
+            };
+        }
+        Tab::Bookmarks => {
+            modes |= if main.bookmarks_modal_remotes.is_some() {
+                Mode::BookmarksRemotes
+            } else {
+                Mode::BookmarksTree
+            };
+        }
+        Tab::Tags => {
+            if main.tags_modal_push.is_some() {
+                modes |= Mode::ConfirmModal;
+            } else {
+                modes |= if main.tags_modal_remotes.is_some() {
+                    Mode::TagsRemotes
+                } else {
+                    Mode::TagsTree
+                };
+            }
+        }
+        Tab::Operations => modes |= Mode::Operations,
+    }
+
+    modes
+}
+
 pub fn view(state: &mut State) -> Box<dyn Component<Message> + '_> {
+    let which_key = state.which_key.clone();
+    which_key.borrow().set_active(active_modes(state));
+
     let hint_vstate = hint::State {
         fetching: state.main.log_fetching.clone(),
         pushing: state.main.log_pushing.clone(),
     };
 
     let main_mp = state.main.mount_point.view();
-    stack![
+    let tree = stack![
         column! [
             constraints![==3, ==100%, ==3];
             [
@@ -108,40 +190,19 @@ pub fn view(state: &mut State) -> Box<dyn Component<Message> + '_> {
                 hint::view(hint_vstate)
             ]
         ]
-        .on_key(
-            |k| k.code == KeyCode::Char('1'),
-            NavMsg::TabSelect(Tab::Log).into(),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('2'),
-            NavMsg::TabSelect(Tab::Bookmarks).into(),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('3'),
-            NavMsg::TabSelect(Tab::Tags).into(),
-        )
-        .on_key(
-            |k| k.code == KeyCode::Char('4'),
-            NavMsg::TabSelect(Tab::Operations).into(),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('H') | KeyCode::Left),
-            NavMsg::TabPrev.into(),
-        )
-        .on_key(
-            |k| matches!(k.code, KeyCode::Char('L') | KeyCode::Right),
-            NavMsg::TabNext.into(),
-        )
-        .on_key(|k| k.code == KeyCode::Char('q'), Message::Exit)
+        // the global keys (`1`–`4`, `H`/`L`, arrows, `q`, `?`) come from `templates/keymaps.toml`
         .active(true),
         main_mp,
         help::view(&mut state.help),
         notification::view(&state.notify),
+        which_key_popup(which_key.clone()),
     ]
     // NOTE: Windows will capture key release events,
     //       jj-bond doesn't need them.
     .filter_key(|k| !k.is_release())
-    .boxed()
+    .boxed();
+
+    WhichKeyLayer::new(tree, which_key).boxed()
 }
 
 pub async fn update(state: &mut State, msg: Message, ctx: &mut RuntimeContext<Message, State>) {
@@ -171,6 +232,17 @@ pub async fn update(state: &mut State, msg: Message, ctx: &mut RuntimeContext<Me
             });
         }
         Message::Help(msg) => help::update(&mut state.help, msg),
+        // step 6 turns a parsed `run` into the message it stands for
+        Message::WhichKey(msg) => match msg {
+            WhichKeyMsg::Run(cmd) => {
+                if let Some(msg) = keymap::run::dispatch(*cmd, &state.main) {
+                    ctx.queue().push(msg);
+                }
+            }
+            WhichKeyMsg::Invalid { error, .. } => ratzgo::log::error("keymap", error),
+            // the popup already reflects both of these
+            WhichKeyMsg::Advance | WhichKeyMsg::Rejected(_) => {}
+        },
         Message::Refresh => match state.main.nav_tab {
             Tab::Log => log::refresh(&mut state.main, ctx),
             Tab::Bookmarks => bookmarks::refresh(&mut state.main, ctx),

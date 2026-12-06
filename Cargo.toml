@@ -39,6 +39,7 @@ ratatui-textarea = "0.9"
 tui-tree-widget = "0.24"
 bytestring = "1.5"
 serde = { version = "1.0", features = ["derive"] }
+shlex = "2"
 toml = "1.1.6+spec-1.1.0"
 eros = "0.8"
 usage-rs = "7.1"

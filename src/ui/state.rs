@@ -15,6 +15,7 @@ use thin_cell::unsync::ThinCell;
 
 use crate::{
     config::Config,
+    keymap::WhichKeyState,
     ui::{
         Message,
         components::{LogHistoryState, TextAreaState, TreeState},
@@ -37,6 +38,9 @@ pub struct State {
     pub main: MainState,
     pub notify: notification::State,
     pub help: help::State,
+    /// Shared with the `WhichKeyLayer` and the prefix popup, which sit in different parts of
+    /// the (per-frame rebuilt) view tree.
+    pub which_key: ThinCell<WhichKeyState>,
 }
 
 #[derive(Debug, Default)]

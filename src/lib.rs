@@ -1,5 +1,6 @@
 pub mod cli;
 pub mod config;
+pub mod keymap;
 pub mod ui {
     mod app;
     mod state;
@@ -52,6 +53,7 @@ pub mod ui {
         pub mod rebase;
         mod textarea;
         mod tree;
+        mod which_key;
 
         pub use keymap::*;
         pub use log_history::*;
@@ -59,13 +61,14 @@ pub mod ui {
         pub use notification::*;
         pub use textarea::*;
         pub use tree::*;
+        pub use which_key::*;
     }
     mod message;
 
     pub use app::run;
     pub use message::*;
     pub use state::*;
-    pub use view::root;
+    pub use view::{log::LogLayout, nav::Tab, root};
 }
 pub mod utils {
     mod alloc;

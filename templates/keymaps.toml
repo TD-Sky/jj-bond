@@ -1,0 +1,69 @@
+# Built-in default keymap. A `[keymap.<mode>]` table in config.toml replaces
+# the whole mode; modes you leave out keep the bindings below.
+#
+# on: one key (`"1"`) or a sequence (`["g", "g"]`); `run` names a command.
+
+[[keymap.global]]
+on = "1"
+run = "tab select log"
+desc = "select Log tab"
+
+[[keymap.global]]
+on = "2"
+run = "tab select bookmarks"
+desc = "select Bookmarks tab"
+
+[[keymap.global]]
+on = "3"
+run = "tab select tags"
+desc = "select Tags tab"
+
+[[keymap.global]]
+on = "4"
+run = "tab select operations"
+desc = "select Operations tab"
+
+[[keymap.global]]
+on = "H"
+run = "tab prev"
+desc = "previous tab"
+
+[[keymap.global]]
+on = "<Left>"
+run = "tab prev"
+desc = "previous tab"
+
+[[keymap.global]]
+on = "L"
+run = "tab next"
+desc = "next tab"
+
+[[keymap.global]]
+on = "<Right>"
+run = "tab next"
+desc = "next tab"
+
+[[keymap.global]]
+on = "q"
+run = "quit"
+desc = "quit"
+
+[[keymap.global]]
+on = "?"
+run = "help"
+desc = "help"
+
+[[keymap.global]]
+on = ["g", "h"]
+run = "layout history"
+desc = "layout: history"
+
+[[keymap.global]]
+on = ["g", "d"]
+run = "layout files-diff"
+desc = "layout: files | diff"
+
+[[keymap.global]]
+on = ["g", "g"]
+run = "scroll history -1000"
+desc = "log history: top"
