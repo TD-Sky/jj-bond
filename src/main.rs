@@ -1,9 +1,14 @@
-use jj_bond::{cli::Cli, ui::run, utils::log::init_log};
+use compio::runtime::Runtime;
+use jj_bond::{cli::Cli, config::Config, ui::run, utils::log::init_log};
 
-fn main() {
+fn main() -> miette::Result<()> {
     init_log();
 
-    Cli::parse();
+    let cli = Cli::parse();
 
-    compio::runtime::Runtime::new().unwrap().block_on(run());
+    let config = Config::load(cli.config.as_deref())?;
+
+    Runtime::new().unwrap().block_on(run(config));
+
+    Ok(())
 }

@@ -11,7 +11,6 @@ use ratzgo::{
 };
 
 use crate::{
-    config::Config,
     keymap::{self, Mode, fed_msg},
     ui::{
         BookmarksMsg, HelpMsg, LogLayout, LogMsg, Message, NotifyMsg, OpMsg, State, TagsMsg,
@@ -29,15 +28,7 @@ use crate::{
 pub async fn init(state: &mut State, ctx: &mut RuntimeContext<Message, State>) {
     let log_stream = ratzgo::log::init();
 
-    match Config::load_or_default() {
-        Ok(v) => {
-            state.main.log_files_view = v.log_files_view;
-            state.config = v;
-        }
-        Err(e) => {
-            ratzgo::log::error("load-config", format!("{e:?}"));
-        }
-    }
+    state.main.log_files_view = state.config.log_files_view;
 
     let debounce_duration = Duration::from_millis(50);
     state
@@ -62,10 +53,6 @@ pub async fn init(state: &mut State, ctx: &mut RuntimeContext<Message, State>) {
         .expect("tags history debounce must only be initialized once");
 
     state.config.keymap.install(&mut state.which_key.borrow());
-
-    for diagnostic in state.config.keymap.diagnostics() {
-        ratzgo::log::error("keymap", diagnostic.clone());
-    }
 
     state.main.log_file_tree_state.position = ScrollPosition::shared();
     state.main.log_modal_tag_list_state.0.area = Area::shared();

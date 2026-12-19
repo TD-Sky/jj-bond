@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 const VERSION: &str = constcat::concat!(
     env!("CARGO_PKG_VERSION"),
     " (",
@@ -13,4 +15,8 @@ const VERSION: &str = constcat::concat!(
 /// jujutsu TUI
 #[derive(Debug, usage_rs::Cli)]
 #[usage(bin = "jb", version = VERSION, about)]
-pub struct Cli {}
+pub struct Cli {
+    /// Read the configuration from this file instead of the default one
+    #[usage(short, long, value_hint = usage_rs::ValueHint::FilePath)]
+    pub config: Option<PathBuf>,
+}

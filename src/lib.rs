@@ -1,5 +1,10 @@
 pub mod cli;
-pub mod config;
+pub mod config {
+    mod config;
+    mod raw;
+
+    pub use config::*;
+}
 pub mod keymap {
     mod keymap;
     pub mod run;
@@ -78,6 +83,7 @@ pub mod ui {
 }
 pub mod utils {
     mod alloc;
+    pub mod error;
     pub mod jj {
         mod command;
         mod handle;

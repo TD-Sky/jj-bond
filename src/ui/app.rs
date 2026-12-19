@@ -1,12 +1,14 @@
 use ratzgo::event::default_event_loop;
 
 use crate::{
+    config::Config,
     ui::{State, root::*},
     utils::jj::JJHandle,
 };
 
-pub async fn run() {
+pub async fn run(config: Config) {
     let mut state = Box::new(State::default());
+    state.config = config;
 
     state.main.jj_handle = match JJHandle::current() {
         Ok(v) => v,

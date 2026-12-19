@@ -41,14 +41,14 @@ bytestring = "1.5"
 serde = { version = "1.0", features = ["derive"] }
 shlex = "2"
 toml = "1.2.3+spec-1.1.0"
-eros = "0.8"
-usage-rs = "7.1"
+usage-rs = "8.0"
 constcat = "0.6"
 mimalloc = "3.7"
 ahash = "0.8"
 easy-ext = "1"
 itertools = "0.16"
 strum = "0.28"
+miette = { version = "7.6" , features = ["fancy"] }
 
 [build-dependencies]
 vergen-gix = { version = "10.0", features = ["build"] }
