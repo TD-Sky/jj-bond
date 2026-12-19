@@ -34,6 +34,8 @@ use crate::{
 
 #[derive(Debug, Default)]
 pub struct State {
+    /// `-c` / `--config`, read by [`super::view::root::init`].
+    pub config_path: Option<std::path::PathBuf>,
     pub config: Config,
     pub main: MainState,
     pub notify: notification::State,

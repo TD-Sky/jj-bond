@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use eros::Context;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeMap};
@@ -32,41 +32,46 @@ impl Default for Config {
 }
 
 impl Config {
-    pub fn load_or_default() -> eros::Result<Self> {
-        let mut file = dirs::config_dir()
-            .expect("the operating system should provide a user config directory");
-        file.extend(["jj-bond", "config.toml"]);
-
-        match file.exists() {
-            true => {
-                let content = fs::read(&file).with_context(|| {
-                    format!("failed at reading config file `{}`", file.display())
-                })?;
-                let v: Self = toml::from_slice(&content).with_context(|| {
-                    format!("failed at parsing config file `{}`", file.display())
-                })?;
-                Ok(v)
+    /// Read `path` when given (`-c` / `--config`); otherwise the usual config file,
+    /// created from the shipped template on first run.
+    ///
+    /// An explicit path is read as it is — nothing is created where the user points.
+    pub fn load(path: Option<&Path>) -> eros::Result<Self> {
+        let file = match path {
+            Some(v) => v.to_path_buf(),
+            None => {
+                let mut v = dirs::config_dir()
+                    .expect("the operating system should provide a user config directory");
+                v.extend(["jj-bond", "config.toml"]);
+                v
             }
-            false => {
-                let dir = file.parent().expect(
-                    "config file path should have a parent because it is built from config_dir",
-                );
-                fs::create_dir_all(dir).with_context(|| {
-                    format!("failed at creating config directory `{}`", dir.display())
-                })?;
-                let template = include_str!(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/templates/config.toml"
-                ));
-                fs::write(&file, template).with_context(|| {
-                    format!("failed at writing default config file `{}`", file.display())
-                })?;
+        };
 
-                let v: Self = toml::from_slice(template.as_bytes())
-                    .expect("the shipped config template must parse");
-                Ok(v)
-            }
+        if path.is_none() && !file.exists() {
+            let dir = file.parent().expect(
+                "config file path should have a parent because it is built from config_dir",
+            );
+            fs::create_dir_all(dir).with_context(|| {
+                format!("failed at creating config directory `{}`", dir.display())
+            })?;
+            let template = include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/templates/config.toml"
+            ));
+            fs::write(&file, template).with_context(|| {
+                format!("failed at writing default config file `{}`", file.display())
+            })?;
+
+            let v: Self = toml::from_slice(template.as_bytes())
+                .expect("the shipped config template must parse");
+            return Ok(v);
         }
+
+        let content = fs::read(&file)
+            .with_context(|| format!("failed at reading config file `{}`", file.display()))?;
+        let v: Self = toml::from_slice(&content)
+            .with_context(|| format!("failed at parsing config file `{}`", file.display()))?;
+        Ok(v)
     }
 }
 
@@ -389,6 +394,30 @@ mod keymap_tests {
 
         assert!(keymaps.get(Mode::Global).is_empty());
         assert_eq!(keymaps.diagnostics().len(), 1);
+    }
+
+    #[test]
+    fn an_explicit_path_is_read_as_it_is() {
+        let dir = std::env::temp_dir().join(format!("jj-bond-config-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("custom.toml");
+        std::fs::write(
+            &file,
+            "keymap = { global = [ { on = \"q\", run = \"quit\" } ] }",
+        )
+        .unwrap();
+
+        let config = Config::load(Some(&file)).unwrap();
+        assert_eq!(config.keymap.get(Mode::Global).len(), 1);
+
+        let missing = dir.join("nope.toml");
+        assert!(Config::load(Some(&missing)).is_err());
+        assert!(
+            !missing.exists(),
+            "an explicit path must not be created on disk"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

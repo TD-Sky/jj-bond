@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ratzgo::event::default_event_loop;
 
 use crate::{
@@ -5,8 +7,9 @@ use crate::{
     utils::jj::JJHandle,
 };
 
-pub async fn run() {
+pub async fn run(config: Option<PathBuf>) {
     let mut state = Box::new(State::default());
+    state.config_path = config;
 
     state.main.jj_handle = match JJHandle::current() {
         Ok(v) => v,

@@ -29,7 +29,7 @@ use crate::{
 pub async fn init(state: &mut State, ctx: &mut RuntimeContext<Message, State>) {
     let log_stream = ratzgo::log::init();
 
-    match Config::load_or_default() {
+    match Config::load(state.config_path.as_deref()) {
         Ok(v) => {
             state.main.log_files_view = v.log_files_view;
             state.config = v;
